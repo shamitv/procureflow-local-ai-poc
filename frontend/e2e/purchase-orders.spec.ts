@@ -20,7 +20,7 @@ test.describe('Purchase orders', () => {
     const title = uniqueTitle('E2E po-flow')
     const createRes = await request.post(`${API}/api/v1/requests`, {
       headers: { Authorization: `Bearer ${empToken}` },
-      data: { title, tax_rate: 0.18, lines: [{ item_name: 'E2E PO widget', quantity: 1, unit_price: 10_000 }] },
+      data: { title, lines: [{ item_name: 'E2E PO widget', quantity: 1, unit_price: 10_000 }] },
     })
     if (!createRes.ok()) throw new Error(`create failed: ${createRes.status()} ${await createRes.text()}`)
     const created = await createRes.json()

@@ -1,26 +1,7 @@
-const TOKEN_KEY = 'procureflow.token'
-
-export function getToken(): string | null {
-  try {
-    return localStorage.getItem(TOKEN_KEY)
-  } catch {
-    return null
-  }
-}
-
-export function setToken(token: string): void {
-  try {
-    localStorage.setItem(TOKEN_KEY, token)
-  } catch { /* storage unavailable */ }
-}
-
-export function clearToken(): void {
-  try {
-    localStorage.removeItem(TOKEN_KEY)
-  } catch { /* storage unavailable */ }
-}
-
-export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://127.0.0.1:8100'
+// Browser calls are same-origin by design: the vite dev server proxies /api and /health
+// to the backend (see vite.config.ts), so the auth session travels as an httpOnly cookie
+// set by the backend on login. No token storage in localStorage — JS never sees it.
+export const API_BASE = ''
 
 export class ApiError extends Error {
   status: number
@@ -67,12 +48,10 @@ export interface RequestOptions {
 }
 
 export async function request<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
-  const token = getToken()
   const headers: Record<string, string> = {
     ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...options.headers,
   }
-  if (token) headers['Authorization'] = `Bearer ${token}`
 
   let res: Response
   try {
@@ -80,6 +59,7 @@ export async function request<T = unknown>(path: string, options: RequestOptions
       method: options.method ?? (options.body !== undefined ? 'POST' : 'GET'),
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      credentials: 'include', // send the httpOnly session cookie on every call
       signal: options.signal,
     })
   } catch (e) {
@@ -96,12 +76,9 @@ export const api = {
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 }
 
-/** Download a CSV export by fetching with auth and saving via blob URL. */
+/** Download a CSV export by fetching with credentials and saving via blob URL. */
 export async function downloadCsv(path: string, filename: string): Promise<void> {
-  const token = getToken()
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  })
+  const res = await fetch(`${API_BASE}${path}`, { credentials: 'include' })
   if (!res.ok) throw new ApiError(res.status, 'export_failed', `Export failed with status ${res.status}`)
   const blob = await res.blob()
   const url = URL.createObjectURL(blob)

@@ -8,7 +8,7 @@ import PageHeader from '../components/ui/PageHeader'
 import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import ErrorBanner from '../components/ui/ErrorBanner'
-import { TextInput, SelectInput } from '../components/ui/FormField'
+import { TextInput } from '../components/ui/FormField'
 
 interface LineDraft { item_name: string; quantity: number; unit_price: number }
 
@@ -16,13 +16,14 @@ export default function RequestNew() {
   const navigate = useNavigate()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [taxRatePct, setTaxRatePct] = useState(18)
+  // Informational only — the server always applies its configured tax rate (default 18%)
+  const DISPLAYED_TAX_RATE_PCT = 18
   const [lines, setLines] = useState<LineDraft[]>([{ item_name: '', quantity: 1, unit_price: 0 }])
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const taxRate = Math.min(100, Math.max(0, Number(taxRatePct) || 0)) / 100
-  const totals = useMemo(() => computeTotals(lines, taxRate), [lines, taxRate])
+  const taxRate = DISPLAYED_TAX_RATE_PCT / 100
+  const totals = useMemo(() => computeTotals(lines, taxRate), [lines])
   const multiLevel = needsFinanceApproval(totals.totalPaise)
 
   function updateLine(i: number, patch: Partial<LineDraft>) {
@@ -43,7 +44,6 @@ export default function RequestNew() {
       const created = await api.post<PurchaseRequest>('/api/v1/requests', {
         title: title.trim(),
         description: description.trim() || undefined,
-        tax_rate: taxRate,
         lines: lines.map((l) => ({ item_name: l.item_name.trim(), quantity: Math.round(l.quantity), unit_price: Number(l.unit_price) })),
       })
       navigate(`/requests/${created.id}`)
@@ -63,7 +63,12 @@ export default function RequestNew() {
             <label htmlFor="description">Description</label>
             <textarea id="description" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional context for approvers…" />
           </div>
-          <SelectInput label="Tax rate (GST %)" value={String(taxRatePct)} onChange={(e) => setTaxRatePct(Number(e.target.value))} options={[10, 12, 18, 28].map((r) => ({ value: String(r), label: `${r}%` }))} hint="Default GST rate applied to the subtotal" />
+          <div className="field">
+            <label>Tax</label>
+            <p className="text-muted" style={{ margin: 0, fontSize: 13 }}>
+              GST is applied by the server at its configured rate (default {DISPLAYED_TAX_RATE_PCT}%) — it cannot be changed here.
+            </p>
+          </div>
         </Card>
 
         <Card title="Line items" pad style={{ marginTop: 16 }}>
@@ -83,7 +88,7 @@ export default function RequestNew() {
         <Card title="Totals" pad style={{ marginTop: 16 }}>
           <div className="stack" style={{ gap: 8 }}>
             <div className="flex-between"><span className="text-muted">Subtotal</span><span className="mono">{formatINR(totals.subtotalPaise)}</span></div>
-            <div className="flex-between"><span className="text-muted">Tax ({taxRatePct}%)</span><span className="mono">{formatINR(totals.taxPaise)}</span></div>
+            <div className="flex-between"><span className="text-muted">Tax (~{DISPLAYED_TAX_RATE_PCT}%, server-applied)</span><span className="mono">{formatINR(totals.taxPaise)}</span></div>
             <hr className="divider" />
             <div className="flex-between"><strong>Total</strong><strong className="mono" style={{ fontSize: 18 }}>{formatINR(totals.totalPaise)}</strong></div>
             <p className="text-muted" style={{ margin: 0, fontSize: 12 }}>

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, clearToken, getToken, setToken } from '../lib/api'
+import { api } from '../lib/api'
 import type { User } from '../types'
 
 interface AuthState {
@@ -19,15 +19,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false
     async function restore() {
-      if (!getToken()) {
-        setLoading(false)
-        return
-      }
+      // The session lives in an httpOnly cookie — JS cannot read it, so the only way to
+      // know whether we are logged in is asking /auth/me and letting the backend decide.
       try {
         const me = await api.get<User>('/api/v1/auth/me')
         if (!cancelled) setUser(me)
       } catch {
-        clearToken()
         if (!cancelled) setUser(null)
       } finally {
         if (!cancelled) setLoading(false)
@@ -38,14 +35,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(async (email: string, password: string) => {
+    // Backend sets the httpOnly session cookie on this response; no token handling in JS
     const data = await api.post<{ access_token: string; user: User }>('/api/v1/auth/login', { email, password })
-    setToken(data.access_token)
     setUser(data.user)
     return data.user
   }, [])
 
   const logout = useCallback(() => {
-    clearToken()
+    // Best-effort server-side cookie clear; local state always drops regardless
+    void api.post('/api/v1/auth/logout').catch(() => {})
     setUser(null)
   }, [])
 

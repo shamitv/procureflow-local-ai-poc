@@ -8,7 +8,7 @@ describe('computeTotals', () => {
     expect(t.taxPaise).toBe(0)
     expect(t.totalPaise).toBe(2_000_000)
   })
-  it('applies tax as a percentage of the subtotal (truncated)', () => {
+  it('applies tax as a percentage of the subtotal (half-even rounded)', () => {
     const t = computeTotals([{ item_name: 'A', quantity: 1, unit_price: 10_000 }], 0.18)
     // 10_000 INR = 1_000_000 paise; 18% = 180_000 paise
     expect(t.taxPaise).toBe(180_000)

@@ -13,6 +13,10 @@ import EmptyState from '../components/ui/EmptyState'
 import DataTable, { type Column } from '../components/ui/DataTable'
 import { TextInput, SelectInput } from '../components/ui/FormField'
 
+// Simulate failure hooks exist for local development only; they are hidden unless the
+// app was built with VITE_ENABLE_TEST_HOOKS=true (and the backend ENABLE_TEST_HOOKS=true).
+const TEST_HOOKS_ENABLED = import.meta.env.VITE_ENABLE_TEST_HOOKS === 'true'
+
 export default function Quotations() {
   const queryClient = useQueryClient()
   const [vendorId, setVendorId] = useState<number | null>(null)
@@ -72,7 +76,9 @@ export default function Quotations() {
           <TextInput label="Item description" value={itemDescription} onChange={(e) => setItemDescription(e.target.value)} placeholder="e.g. Laptop stands" required />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <TextInput label="Quantity" type="number" min={1} step={1} value={String(qty)} onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} />
-            <SelectInput label="Simulate failure" value={simulate} onChange={(e) => setSimulate(e.target.value as typeof simulate)} options={[{ value: 'none', label: 'None (real call)' }, { value: 'timeout', label: 'Timeout' }, { value: 'malformed', label: 'Malformed response' }, { value: 'unavailable', label: 'Service unavailable' }, { value: 'slow', label: 'Slow response' }]} hint="Failure hooks exercise the resilience path — never use in production" />
+            {TEST_HOOKS_ENABLED && (
+              <SelectInput label="Simulate failure" value={simulate} onChange={(e) => setSimulate(e.target.value as typeof simulate)} options={[{ value: 'none', label: 'None (real call)' }, { value: 'timeout', label: 'Timeout' }, { value: 'malformed', label: 'Malformed response' }, { value: 'unavailable', label: 'Service unavailable' }, { value: 'slow', label: 'Slow response' }]} hint="Dev-only failure hooks — hidden unless VITE_ENABLE_TEST_HOOKS=true was set at build time" />
+            )}
           </div>
           <Button variant="primary" block disabled={!vendorId || !itemDescription.trim() || fetchMut.isPending} onClick={() => fetchMut.mutate()}>{fetchMut.isPending ? 'Fetching…' : 'Fetch quote'}</Button>
           {lastQuote && (

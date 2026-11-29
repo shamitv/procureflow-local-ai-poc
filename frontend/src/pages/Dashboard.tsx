@@ -26,6 +26,7 @@ export default function Dashboard() {
   const monthly = useQuery({ queryKey: ['dashboard', 'monthly-spend'], queryFn: () => api.get<{ items: MonthlySpendItem[] }>('/api/v1/dashboards/monthly-spend?months=6') })
   const latency = useQuery({ queryKey: ['dashboard', 'latency'], queryFn: () => api.get<ApprovalLatency>('/api/v1/dashboards/approval-latency') })
   const budgets = useQuery({ queryKey: ['dashboard', 'budgets'], queryFn: () => api.get<{ items: BudgetUtilizationItem[] }>('/api/v1/dashboards/budget-utilization') })
+  const { user } = useAuth()
 
   if (summary.isLoading || monthly.isLoading || latency.isLoading || budgets.isLoading) {
     return <LoadingInline label="Loading dashboard…" />
@@ -33,7 +34,6 @@ export default function Dashboard() {
   const err = summary.error ?? monthly.error ?? latency.error ?? budgets.error
   if (err) return <ErrorBanner message={err instanceof Error ? err.message : 'Failed to load dashboard'} />
 
-  const { user } = useAuth()
   const quickLinks = QUICK_LINKS[user?.role ?? ''] ?? []
 
   const s = summary.data!

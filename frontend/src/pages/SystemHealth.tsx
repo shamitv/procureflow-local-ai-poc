@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { API_BASE } from '../lib/api'
 import PageHeader from '../components/ui/PageHeader'
 import Card from '../components/ui/Card'
 import Badge from '../components/ui/Badge'
@@ -8,7 +7,7 @@ import { LoadingInline } from '../components/ui/Spinner'
 import ErrorBanner from '../components/ui/ErrorBanner'
 import StatTile from '../components/ui/StatTile'
 
-interface HealthResponse { status: string; database: string; service: string }
+interface HealthResponse { status: string; service: string }
 
 export default function SystemHealth() {
   const [health, setHealth] = useState<HealthResponse | null>(null)
@@ -19,7 +18,7 @@ export default function SystemHealth() {
   async function check() {
     setLoading(true); setError(null)
     try {
-      const res = await fetch(`${API_BASE}/health`)
+      const res = await fetch('/health', { credentials: 'include' })
       if (!res.ok) throw new Error(`Health endpoint returned ${res.status}`)
       const body = await res.json() as HealthResponse
       setHealth(body)
@@ -38,7 +37,6 @@ export default function SystemHealth() {
       {error && <ErrorBanner message={error} />}
       <div className="grid-stats mb-16">
         <StatTile label="Backend" value={health?.status === 'healthy' ? 'Healthy' : health ? 'Degraded' : 'Unknown'} icon="🖥️" sub={checkedAt ? `Checked ${checkedAt.toLocaleTimeString('en-IN')}` : undefined} />
-        <StatTile label="Database" value={health?.database ?? '—'} icon="🗄️" sub="SQLite WAL mode" />
         <StatTile label="Service" value={health?.service ?? '—'} icon="⚙️" sub="ProcureFlow API" />
       </div>
       <Card title="Endpoint details" pad>
@@ -46,7 +44,7 @@ export default function SystemHealth() {
           <table className="data-table">
             <tbody>
               <tr><td style={{ fontWeight: 600 }}>GET /health</td><td><Badge status={health?.status === 'healthy' ? 'success' : 'failed'} /></td></tr>
-              <tr><td style={{ fontWeight: 600 }}>API base URL</td><td className="mono text-muted">{import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8100'}</td></tr>
+              <tr><td style={{ fontWeight: 600 }}>API base</td><td className="mono text-muted">same origin (vite proxy in dev · reverse proxy in production)</td></tr>
               <tr><td style={{ fontWeight: 600 }}>Database path</td><td className="mono text-muted">configured via DATABASE_PATH env var</td></tr>
             </tbody>
           </table>

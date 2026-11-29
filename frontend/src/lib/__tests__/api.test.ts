@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError, setToken, clearToken } from '../api'
+import { api, ApiError } from '../api'
 
 const mockFetch = vi.fn()
 vi.stubGlobal('fetch', mockFetch)
@@ -9,19 +9,18 @@ function jsonResponse(status: number, body: unknown) {
 }
 
 describe('api client', () => {
-  beforeEach(() => { mockFetch.mockReset(); localStorage.clear() })
-  afterEach(() => clearToken())
+  beforeEach(() => { mockFetch.mockReset() })
+  afterEach(() => { /* no token state to clean up */ })
 
-  it('attaches the bearer token when present', async () => {
-    setToken('test-token-123')
+  it('sends credentials (httpOnly session cookie) on every request', async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse(200, { ok: true }))
     await api.get('/api/v1/auth/me')
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit]
     expect(url).toContain('/api/v1/auth/me')
-    expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer test-token-123')
+    expect(init.credentials).toBe('include')
   })
 
-  it('omits Authorization header when no token is stored', async () => {
+  it('never attaches an Authorization header — tokens live in the httpOnly cookie', async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse(200, {}))
     await api.get('/health')
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit]
