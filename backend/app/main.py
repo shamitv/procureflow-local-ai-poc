@@ -1,14 +1,17 @@
 """FastAPI application factory — ProcureFlow backend."""
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError, OperationalError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .config import get_settings
+from .config import BASE_DIR, get_settings
 from .database import check_health, init_db
 from .exceptions import AppError
 from .logging_config import configure_logging
@@ -99,6 +102,35 @@ def create_app() -> FastAPI:
     app.include_router(dashboards.router, prefix=api)
     app.include_router(audit.router, prefix=api)
     app.include_router(export.router, prefix=api)
+
+    # Serve the built frontend when present (single-origin container deployment).
+    # API routes are registered first and take precedence; this fallback only handles
+    # non-API GET/HEAD requests that match no route (deep links → index.html).
+    # Implemented as an exception handler rather than a catch-all route so temporary
+    # routes added after app creation (e.g. tests) are never shadowed.
+    dist = BASE_DIR / "frontend" / "dist"
+    if dist.is_dir():
+        assets = dist / "assets"
+        if assets.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets)), name="assets")
+
+        @app.exception_handler(StarletteHTTPException)
+        async def spa_fallback(request: Request, exc: StarletteHTTPException):
+            path = request.url.path
+            if request.method in ("GET", "HEAD") and not path.startswith(("/api/", "/health", "/assets/")):
+                try:
+                    candidate = (dist / path.lstrip("/")).resolve()
+                    if candidate.is_file() and candidate.is_relative_to(dist.resolve()):
+                        return FileResponse(candidate)
+                except ValueError:
+                    pass  # malformed path — fall through to index.html
+                return FileResponse(dist / "index.html")
+            # API / health paths keep the default HTTP exception response unchanged
+            return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
+        logger.info("Serving built frontend from %s", dist)
+    else:
+        logger.info("Frontend build not found at %s — serving API only", dist)
 
     return app
 

@@ -1,0 +1,37 @@
+# Secrets and local config — never baked into the image
+**/.env
+**/*.pem
+**/*.key
+
+# Local data / logs / runtime artifacts
+data/
+logs/
+**/*.log
+
+# VCS and docs not needed at runtime
+.git/
+docs/
+reports/
+screenshots/
+
+# Node build artifacts (frontend is rebuilt inside the image)
+**/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e/.e2e-state.json
+
+# Python caches and local virtualenvs
+.venv/
+**/__pycache__/
+**/*.pyc
+
+# Test suites (not needed at runtime)
+backend/tests/
+frontend/e2e/
+tests/
+
+# Docker assets themselves
+Dockerfile
+docker-compose.yml
+.dockerignore

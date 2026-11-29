@@ -25,6 +25,36 @@ Health checks: `GET http://127.0.0.1:8100/health` · `GET http://127.0.0.1:8102/
 
 Stop everything: `bash scripts/stop.sh`
 
+## Run with Docker
+
+Single all-in-one image — FastAPI backend serves the built React SPA from one port, plus the mock supplier on loopback inside the same container (not published). SQLite lives at `/data/procureflow.db` **inside the container** (ephemeral filesystem — no volume mount; data is lost when the container is removed or recreated).
+
+```bash
+# Build the image
+docker build -t procureflow .
+
+# Deploy (JWT_SECRET injected at runtime — never baked into the image)
+docker run -d --name procureflow \
+  -p 8100:8100 \
+  -e JWT_SECRET="$(openssl rand -hex 32)" \
+  procureflow
+```
+
+Then open **http://<host-lan-ip>:8100** from any machine on the LAN (the port binds to `0.0.0.0`; plain HTTP behind a trusted LAN boundary — see HTTPS note below). The app fails fast at startup if `JWT_SECRET` is missing or a known placeholder.
+
+Optional demo seed after first start (destructive demo data, opt-in only — clears and rebuilds the dataset):
+
+```bash
+docker exec -w /app/backend -e PROCFLOW_ALLOW_SEED=true procureflow python -m app.seed_data
+```
+
+Stop / remove: `docker stop procureflow && docker rm procureflow` (all data lost with removal). Restart keeps data within the container's lifetime: `docker restart procureflow`.
+
+Notes:
+- Test hooks stay OFF in the image (no `VITE_ENABLE_TEST_HOOKS` build flag, no `ENABLE_TEST_HOOKS` env var) — simulate controls are hidden and rejected.
+- Health check runs inside the container every 30s against `/health` (`docker ps` shows healthy/unhealthy).
+- **HTTPS**: not terminated by this container — put it behind a reverse proxy (e.g. Caddy/nginx with TLS) for internet-facing use; SameSite=Lax cookies work same-origin either way.
+
 ### Configuration
 
 All ports and URLs are environment-configurable — see [.env.example](.env.example). Defaults: backend `8100`, mock supplier `8102`, frontend `5173`. Port `8090` is deliberately avoided (reserved for a local LLM server on this machine). Copy `.env.example` to `.env` and edit before deploying; **change `JWT_SECRET`** from its placeholder value.
