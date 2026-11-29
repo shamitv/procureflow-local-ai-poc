@@ -1,18 +1,18 @@
 # Building and auditing ProcureFlow with a local LLM
 
-In a concurrent load test, 25 simulated employees submitted ₹59,000 purchase requests against the same ₹4 lakh departmental budget. ProcureFlow accepted six, declined the other 19 for insufficient funds, and reconciled the ledger to ₹3,54,000 reserved and ₹46,000 available. In a separate walkthrough, the same application labeled an out-of-stock offer for one monitor arm the “Best price” in a comparison with ten in-stock arms. Both outcomes matter when judging what a local coding agent can deliver. [Budget load test](../reports/performance.md)
+How far can a coding agent backed by a local model take a software project? ProcureFlow served as the test case, from a written brief through implementation, security review, and deployment. Load testing checked how the generated code held up under concurrent use, and hands-on walkthroughs surfaced gaps the automated tests had missed.
 
-## From the procurement brief to a running application
+## The local setup and project brief
 
-Claude Code ran in a Linux VM and sent inference requests over the local network to llama.cpp on a Windows laptop. The server ran quantized Inkling 2 Mini (`Inkling-2-Mini-UD-Q4_K_M`) on a GeForce RTX 5080 Laptop GPU with 16 GB of VRAM. The retained coding sessions identify that model during the initial build, security review, fixes, and packaging. The model served the development agent. At runtime, ordinary application code enforces the procurement rules. [NVIDIA laptop GPU specifications](https://www.nvidia.com/en-us/geforce/laptops/50-series/#specs)
+Claude Code ran in a Linux VM and sent inference requests over the local network to llama.cpp on a Windows laptop. The server ran quantized Inkling 2 Mini (`Inkling-2-Mini-UD-Q4_K_M`) on a GeForce RTX 5080 Laptop GPU with 16 GB of VRAM. The retained coding sessions identify that model during the initial build, security review, fixes, and packaging. [NVIDIA laptop GPU specifications](https://www.nvidia.com/en-us/geforce/laptops/50-series/#specs)
 
-The brief specified a purchase workflow with role-based access and an approval threshold. Requests up to ₹1 lakh including tax needed a department manager’s approval. Above that threshold, finance also had to approve. Procurement officers could convert approved requests into purchase orders and mark them fulfilled. The agent implemented the workflow with a React and TypeScript frontend, a FastAPI backend backed by SQLite, and a mock supplier service reached over HTTP. [Project brief](../prompt.md), [Architecture](architecture.md)
+The procurement brief gave the agent a workflow with role-based approvals, departmental budgets, and supplier quotes. The agent built it with a React and TypeScript frontend, a FastAPI backend with SQLite, and a mock supplier service. [Project brief](../prompt.md), [Architecture](architecture.md)
 
 ![A ProcureFlow request with itemized costs, tax, and two recorded approvals](images/local-llm-case-study/request-approval.png)
 
 *A seeded ₹1,53,823.76 request shows both manager and finance approvals.*
 
-A submission reserved funds. Rejection or eligible cancellation released them, a purchase order moved them to committed spend, and fulfillment recorded actual spend. The backend stored money as integer paise, used transactions for financial updates, and enforced one purchase order per request with a database constraint. The load test exercised simultaneous submissions against a single limited budget and checked the balance through the API. [Architecture](architecture.md), [Budget load test](../reports/performance.md)
+The agent used database transactions to reserve funds on submission. In a load test, 25 simulated employees submitted ₹59,000 requests against the same ₹4 lakh budget. ProcureFlow accepted six, declined 19 for insufficient funds, and reported ₹3,54,000 reserved and ₹46,000 available through the API. [Architecture](architecture.md), [Budget load test](../reports/performance.md)
 
 ![ProcureFlow finance view with allocated, reserved, committed, actual, and available funds](images/local-llm-case-study/finance-budget.png)
 
