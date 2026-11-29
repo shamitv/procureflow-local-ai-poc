@@ -4,7 +4,7 @@
 
 ## Architecture decisions (summary — full ADRs in docs/decisions.md)
 
-SQLite (WAL, busy_timeout=5000) with integer paise internally and INR at the boundary · application-level `threading.RLock` write mutex around financial mutations (replaces BEGIN IMMEDIATE which SQLite dialect rejects) · JWT HS256 with role/department re-read from DB per request · `UNIQUE(request_id)` duplicate-PO guard · self-approval blocked at insert time · every supplier attempt logged as a quotations row · deterministic mock supplier service over real HTTP via PycURL · create_all schema bootstrapping (Alembic deferred deliberately) · React 18 + TypeScript + Vite with TanStack Query, recharts, role-gated navigation, dark/light themes.
+SQLite (WAL, busy_timeout=5000) with integer paise internally and INR at the boundary · application-level `threading.RLock` write mutex around financial mutations (replaces BEGIN IMMEDIATE which SQLite dialect rejects) · JWT HS256 with role/department re-read from DB per request · `UNIQUE(request_id)` duplicate-PO guard · self-approval blocked at insert time · every supplier attempt logged as a quotations row · deterministic mock supplier service over real HTTP via PycURL · create_all schema bootstrapping (Alembic not adopted — dependency removed) · React 18 + TypeScript + Vite with TanStack Query, recharts, role-gated navigation, dark/light themes.
 
 ## Features completed
 
@@ -97,7 +97,7 @@ Default ports avoid 8090 (local LLM server); all env-configurable via `.env`.
 ## Remaining limitations (honest notes)
 
 - Single-process SQLite design — writes serialize through an application-level lock; throughput ceiling ~tens of writes/sec under contention. Load tests verify correctness, not high throughput. Migration path to Postgres documented in ADR-001.
-- Alembic deferred deliberately — schema bootstrapping uses `init_db()` create_all; alembic listed in deps but unconfigured (see ADR-004).
-- JWT in localStorage — simple for this scope but exposed to XSS; httpOnly cookies would be safer for production (see ADR-005).
+- Alembic not adopted — schema bootstrapping uses `init_db()` create_all; the unused alembic dependency was removed from requirements (see ADR-004).
+- httpOnly cookie sessions — tokens live in an httpOnly SameSite=Lax cookie set by the backend on login; no token in JS storage (Bearer header retained for API clients). Logout clears the cookie server-side; stateless JWT means no revocation list (see ADR-005).
 - Demo seed data is deterministic and re-seeding clears all rows including test workspaces.
 - Frontend dev server is Vite's dev server, not a production build — `npm run build` produces the optimized bundle if needed.

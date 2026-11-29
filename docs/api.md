@@ -10,7 +10,7 @@ All endpoints are mounted under `/api/v1` (except `/health` at the root). All re
 { "error": { "code": "budget_exceeded", "message": "Insufficient budget: only 46000.00 INR available, requested 59000.00 INR", "details": null } }
 ```
 
-Auth: `Authorization: Bearer <jwt>` header on every endpoint except `POST /auth/login` and `GET /health`. Money is integer paise in JSON; INR amounts appear as Decimal at the request boundary (e.g. `unit_price` in requests) and as paise in responses. Lists are paginated via `limit` (default 50, max 200) and `offset` (default 0).
+Auth: `Authorization: Bearer <jwt>` header OR the httpOnly session cookie set by `POST /auth/login` (browser clients). An explicit Bearer header always takes precedence over a stale browser cookie. Every authenticated endpoint accepts either. Money is integer paise in JSON; INR amounts appear as Decimal at the request boundary (e.g. `unit_price` in requests) and as paise in responses. Lists are paginated via `limit` (default 50, max 200) and `offset` (default 0).
 
 Common error codes: `unauthorized` (401) · `forbidden` (403) · `not_found` (404) · `validation_error` (422) · `conflict` (409 — e.g. `duplicate_po`, `invalid_transition`, `self_approval`) · `budget_exceeded` (409) · `internal_error` (500).
 
@@ -20,14 +20,14 @@ Common error codes: `unauthorized` (401) · `forbidden` (403) · `not_found` (40
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/health` | none | Liveness + DB check → `{status, database, service}` |
+| GET | `/health` | none | Liveness — returns `{status, service}` only (no db detail exposed); 503 when degraded |
 
 ## Auth
 
 | Method | Path | Body | Response |
 |---|---|---|---|
 | POST | `/auth/login` | `{email, password}` | `{access_token, token_type, expires_in, user}` |
-| POST | `/auth/logout` | – | `{message: "Logged out"}` (client-side token discard; stateless JWT) |
+| POST | `/auth/logout` | – | `{message: "Logged out"}` (clears the httpOnly cookie server-side; stateless JWT — no revocation list) |
 | GET | `/auth/me` | – | Current user (re-read from DB each request) |
 
 ## Users (admin only)
@@ -133,4 +133,4 @@ Not part of the main API but the real HTTP target for supplier integration:
 | GET | `/quotes/{vendorId}?item=&qty=` | Deterministic seeded pricing by vendor+item (sha256 hash); availability + delivery days + valid_until |
 | POST | `/compare` | Cheapest price + fastest delivery across items |
 
-Failure simulation hooks via query param `?simulate=timeout|malformed|unavailable|slow` or header `X-Simulate: <mode>` — used by tests and e2e failure scenarios. The mock never touches the main database.
+Failure simulation hooks via query param `?simulate=timeout|malformed|unavailable|slow` or header `X-Simulate: <mode>` — **dev only**: rejected with a 422 envelope unless the backend runs with `ENABLE_TEST_HOOKS=true`. Used by tests and e2e failure scenarios. The mock never touches the main database.

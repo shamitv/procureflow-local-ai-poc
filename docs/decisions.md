@@ -22,19 +22,19 @@
 **Decision:** All monetary values are stored and computed as integer paise (₹1 = 100 paise). Decimal is used only at the API request boundary (Pydantic `Money` type); responses expose integer paise plus formatted INR in the UI via `Intl.NumberFormat('en-IN', {style: 'currency', currency: 'INR'})`.
 **Consequences:** No float rounding errors in budget arithmetic; Indian digit grouping (lakh style) renders correctly in the UI; tests assert exact paise equality after concurrent submits.
 
-## ADR-004: Schema bootstrapping via init_db() create_all — Alembic deferred
+## ADR-004: Schema bootstrapping via init_db() create_all — Alembic not adopted
 
-**Status:** Accepted (deliberate deferral)
+**Status:** Accepted (dependency removed; adoption deferred)
 **Context:** Requirements call for "migrations" deliverable alongside the repo.
-**Decision:** The primary schema mechanism is `init_db()` → `Base.metadata.create_all()`, run at startup/seed time. Alembic is listed in dependencies but deliberately NOT configured (the `alembic/versions/` directory exists but is empty, no alembic.ini). This keeps setup to one command and avoids a half-configured migration framework that would silently drift from reality.
+**Decision:** The primary schema mechanism is `init_db()` → `Base.metadata.create_all()`, run at startup/seed time. No Alembic configuration exists (no `alembic.ini`, no versions), so the unused `alembic` dependency was removed from requirements rather than left as dead attack surface with false confidence in schema management. This keeps setup to one command and avoids a half-configured migration framework that would silently drift from reality.
 **How to adopt later:** `alembic init`, autogenerate against current models, review the revision, then switch startup from `init_db()` to `alembic upgrade head`. The decision is documented here so the gap is explicit rather than invisible.
 
-## ADR-005: JWT in localStorage with role re-read per request
+## ADR-005: httpOnly cookie sessions with Bearer fallback, role re-read per request
 
-**Status:** Accepted (with noted limitation)
+**Status:** Accepted (supersedes earlier localStorage decision)
 **Context:** Simple single-page app needs auth without external identity providers.
-**Decision:** HS256 JWT (12h expiry, secret from env var; placeholder documented as changeable) stored in localStorage. Role and department are re-read from the database on every authenticated request — JWT claims are routing hints only, never authorization evidence.
-**Trade-off:** localStorage tokens are exposed to XSS (httpOnly cookies would be safer). Mitigation for this scope: strict input validation, no unsanitized HTML rendering of user content, dependency pinning. Noted as a limitation in README.
+**Decision:** HS256 JWT (12h expiry, secret from env var; startup refuses empty/placeholder/short secrets) is issued by `POST /auth/login` which sets an **httpOnly, SameSite=Lax cookie** (`procureflow_token`, path=/, max-age = token lifetime) alongside keeping `access_token` in the response body for API clients (e2e/load tests). The browser never sees the token — JS cannot read it. The backend reads the cookie first and falls back to the Bearer header when both are present (explicit credentials always win). Role and department are re-read from the database on every authenticated request — JWT claims are routing hints only, never authorization evidence. Logout clears the cookie server-side.
+**Trade-off:** Stateless JWT means no revocation list — a stolen cookie remains valid until expiry. Short token lifetime + rotation remain future work. Cookies require same-origin deployment (vite dev proxy locally, reverse proxy in production) so SameSite=Lax works; cross-site deployments must switch to Bearer tokens or SameSite=None+Secure with explicit CORS.
 
 ## ADR-006: PycURL for supplier integration
 

@@ -31,7 +31,7 @@ backend/            FastAPI application package `app` + pytest suite
   app/routers/      auth, users, departments, requests, approvals, vendors, quotations,
                     purchase_orders, dashboards, audit, export
   app/services/     budget_service, workflow_service, supplier_client (PycURL), audit_service
-  app/seed_data.py  Deterministic demo dataset generator (idempotent, clears and rebuilds)
+  app/seed_data.py  Deterministic demo dataset generator (clears and rebuilds; gated behind PROCFLOW_ALLOW_SEED=true)
   tests/            pytest unit + integration suite (TestClient), concurrency test
 mock-supplier/      Separate FastAPI service: deterministic quotes + failure simulation hooks
 frontend/           React 18 + TypeScript + Vite SPA
@@ -39,7 +39,7 @@ frontend/           React 18 + TypeScript + Vite SPA
                     PurchaseOrders, Vendors, Quotations, Users, AuditLog, SystemHealth
   src/components/   Layout shell (sidebar/topbar/bottom nav), UI primitives (Card, Badge,
                     DataTable, Modal, Tabs, FormField, ErrorBanner, EmptyState, PageHeader…)
-  src/store/        AuthContext (JWT in localStorage, /auth/me hydration), ThemeContext
+  src/store/        AuthContext (httpOnly session cookie, /auth/me hydration), ThemeContext
   src/lib/          api client (typed fetch wrapper), format helpers (INR via Intl en-IN)
   e2e/              Playwright specs + globalSetup isolated-workspace creation
 tests/functional/   Independent REST API functional tests (httpx, no mocking, live backend)
@@ -121,7 +121,7 @@ The abstraction is swappable: replacing the mock with a real vendor API means ch
 
 ## Frontend architecture
 
-React 18 + TypeScript + Vite SPA. Server state via TanStack Query v5 (all dashboard numbers come from backend endpoints — no hardcoded business data). Routing via react-router v6 with role-gated layout shell (sidebar on desktop, bottom nav on mobile ≤768px). Design system = plain CSS custom properties with light/dark themes applied via `[data-theme]` on `<html>`, persisted to localStorage with prefers-color-scheme fallback. Charts via recharts (single-series bar chart, direct title naming the series, text tokens for labels, hover tooltip — per the dataviz method). Forms use controlled inputs with inline validation; line-item totals computed client-side and re-verified server-side. CSV export uses authenticated fetch → blob download (no unauthenticated links).
+React 18 + TypeScript + Vite SPA. Server state via TanStack Query v5 (all dashboard numbers come from backend endpoints — no hardcoded business data). Routing via react-router v7 with role-gated layout shell (sidebar on desktop, bottom nav on mobile ≤768px). Design system = plain CSS custom properties with light/dark themes applied via `[data-theme]` on `<html>`, persisted to localStorage with prefers-color-scheme fallback. Charts via recharts (single-series bar chart, direct title naming the series, text tokens for labels, hover tooltip — per the dataviz method). Forms use controlled inputs with inline validation; line-item totals computed client-side and re-verified server-side. CSV export uses authenticated fetch → blob download (no unauthenticated links).
 
 ## Testing strategy
 
@@ -136,5 +136,5 @@ React 18 + TypeScript + Vite SPA. Server state via TanStack Query v5 (all dashbo
 ## Key trade-offs (see docs/decisions.md for ADRs)
 
 - **SQLite instead of PostgreSQL** — mandated by the requirements; mitigated with WAL + busy_timeout + application-level write mutex + integer paise arithmetic + post-hoc reconciliation in load tests. Documented honestly as a single-process design.
-- **create_all instead of Alembic migrations** — alembic is present in deps but unused; schema bootstrapping via `init_db()` keeps setup one command. Trade-off documented.
-- **JWT in localStorage** — simple and effective for this scope; XSS exposure noted as a limitation vs httpOnly cookies.
+- **create_all instead of Alembic migrations** — the unused alembic dependency was removed from requirements; schema bootstrapping via `init_db()` keeps setup one command. Trade-off documented.
+- **httpOnly cookie sessions** — tokens live in an httpOnly SameSite=Lax cookie set by the backend on login; JS never sees the token. Bearer headers remain supported for API clients (e2e/load tests).

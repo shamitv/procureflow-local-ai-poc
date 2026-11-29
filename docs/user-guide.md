@@ -38,7 +38,7 @@ All seeded users share the password **`DemoPass123!`**:
 | Employee (HR) | `emp4@procureflow.local` | Create/submit requests |
 | Employee (OPS) | `emp5@procureflow.local` | Create/submit requests |
 
-The seeded demo database spans ~6 months of activity: 4 departments, 12 users across the 5 roles, 5 vendors, 20 purchase requests, 8 fulfilled POs and 8 supplier quotation attempts. Re-seed anytime with `( cd backend && ../.venv/bin/python -m app.seed_data )` — it clears and rebuilds the dataset deterministically.
+The seeded demo database spans ~6 months of activity: 4 departments, 12 users across the 5 roles, 5 vendors, 20 purchase requests, 8 fulfilled POs and 8 supplier quotation attempts. Re-seed anytime with `( cd backend && PROCFLOW_ALLOW_SEED=true ../.venv/bin/python -m app.seed_data )` — it clears and rebuilds the dataset deterministically. The seed refuses to run without the opt-in flag.
 
 ### Themes & layout
 
