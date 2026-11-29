@@ -16,11 +16,17 @@ I kept an eye on that question through 2026. Qwen3.5-9B supported tool calling i
 
 That history is why Inkling 2 Mini caught my attention in **November 2026**. Its coding results gave me a reason to try again. This time I supplied the purchasing rules, asked for a security review, and decided when to deploy. With that direction, the agent built ProcureFlow and got it running on my network. I finally had something I could hand to someone else and say, “Try putting a purchase through.”
 
-## What I got for a purchasing brief
+## What I asked Claude Code to build, and what I had seven hours later
 
-The agent built a React interface, a FastAPI backend, and a SQLite database. One test made the whole exercise worthwhile for me. Twenty-five simulated employees each tried to spend ₹59,000 from the same ₹4 lakh budget at once. You can work out the answer on paper. Six purchases should go through and leave ₹46,000. That’s exactly what happened. [Project brief](../prompt.md) · [Budget test](../reports/performance.md)
+One line from my prompt to Claude Code sums up the job.
 
-I asked for a security review. It turned out the browser could tell the server how much tax to charge. The agent moved that calculation to the server. Once I approved deployment, the app ran in a Docker container on my local network. The deployed app handled a login and fetched a quote from the mock supplier. All nine saved quotes were still there after a restart. For a team wondering whether an internal tool is worth building, that’s a prototype you can hand to the person who does the job. [Security fixes](../reports/security-remediation-progress.md) · [Deployment checks](../reports/docker-packaging-progress.md)
+> Design, implement, test and deliver a complete enterprise procurement management application called **ProcureFlow**.
+
+I specified React, FastAPI, and SQLite and gave it the purchasing rules. A manager could approve a request up to ₹1 lakh including tax. Above that, finance had to sign off too. I asked the agent to start the app on Linux, exercise it in a real browser, and fix whatever failed. [Full prompt](../prompt.md)
+
+About seven hours later, I had an app I could sign into. With the demo accounts, I could submit a purchase request as an employee, switch to the approvers, then turn the approved request into a purchase order and mark it fulfilled. The agent had also run that journey in a browser. One result I could check on paper came from the load test. Twenty-five simulated employees each tried to spend ₹59,000 from the same ₹4 lakh budget. Six requests went through, 19 were declined, and ₹46,000 remained. [Initial build report](../reports/final-report.md) · [Budget test](../reports/performance.md)
+
+After the initial build, I asked for a security review. It turned out the browser could tell the server how much tax to charge. The agent moved that calculation to the server. Once I approved deployment, the app ran in a Docker container on my local network. The deployed app handled a login and fetched a quote from the mock supplier. All nine saved quotes were still there after a restart. [Security fixes](../reports/security-remediation-progress.md) · [Deployment checks](../reports/docker-packaging-progress.md)
 
 ## Would you buy the monitor arms?
 
