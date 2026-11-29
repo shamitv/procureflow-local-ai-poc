@@ -6,7 +6,7 @@ On November 20, Thinking Machines Lab, a US company, released Inkling 2 Mini. Th
 
 I had a less glamorous job in mind. Could a model running on my Windows laptop take a written brief and build a full-stack app that someone else could sign into and use? That was the proof of concept behind ProcureFlow. Purchasing has a useful property for an experiment like this. If two people manage to spend the same money, somebody is going to notice.
 
-My laptop has a GeForce RTX 5080 Laptop GPU with 16 GB of video memory. I ran a compressed, four-bit version of Inkling through llama.cpp. Claude Code ran in a Linux virtual machine, edited the files, and ran the tests. When it needed the model, it called the laptop over my local network. That let me put the same setup back to work when I wanted a security review or another round of fixes. [Build setup](local-llm-case-study.md)
+My laptop has a GeForce RTX 5080 Laptop GPU with 16 GB of video memory. I ran a compressed, four-bit version of Inkling through llama.cpp. Claude Code ran in a Linux virtual machine, edited the files, and ran the tests. When it needed the model, it called the laptop over my local network. That let me put the same setup back to work when I wanted a security review or another round of fixes. Across 19 recent requests, the median speed was about 155 tokens per second to read uncached input and 42 tokens per second to write a reply. [Inkling launch settings and timings](inkling-launch-config.md) · [Build setup](local-llm-case-study.md)
 
 ## Could a laptop model have built this a year ago?
 
