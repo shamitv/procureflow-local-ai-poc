@@ -28,9 +28,9 @@ About seven hours later, I had an app I could sign into. With the demo accounts,
 
 After the initial build, I asked for a security review. It turned out the browser could tell the server how much tax to charge. The agent moved that calculation to the server. Once I approved deployment, the app ran in a Docker container on my local network. The deployed app handled a login and fetched a quote from the mock supplier. All nine saved quotes were still there after a restart. [Security fixes](../reports/security-remediation-progress.md) · [Deployment checks](../reports/docker-packaging-progress.md)
 
-## Would you buy the monitor arms?
+Getting a quote was only the first step for a buyer. On the same screen, right beside **Fetch quote**, there was a **Compare quotes** button. If I needed ten monitor arms, that’s where I’d go to see who could fill the order and what it would cost.
 
-Suppose you need ten. One supplier offers ten in stock for ₹40,155.75. Another quotes ₹9,014.40 for **one** and says it’s out of stock. ProcureFlow gave both quotes a green “Success” label and awarded “Best price” to the second supplier. A buyer following that recommendation would still need ten monitor arms. [Supplier walkthrough](local-llm-case-study.md#a-supplier-recommendation-that-compares-unequal-orders)
+In the walkthrough pictured below, OfficeMart had ten arms in stock for ₹40,155.75, about ₹4,016 apiece. CloudHost quoted ₹9,014.40 for one arm and reported it out of stock. Both quotes came back with a green “Success” label. ProcureFlow picked CloudHost for “Best price” because it had the smaller order total. The one supplier that could fill the order was also cheaper per arm. [Supplier walkthrough](local-llm-case-study.md#a-supplier-recommendation-that-compares-unequal-orders)
 
 ![ProcureFlow marks both quotes as successful and picks the supplier quoting one arm over the supplier quoting ten](images/local-llm-case-study/supplier-comparison.png)
 
