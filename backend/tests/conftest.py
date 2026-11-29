@@ -11,6 +11,7 @@ _TEST_DIR = Path(tempfile.mkdtemp(prefix="procureflow-test-"))
 os.environ["DATABASE_PATH"] = str(_TEST_DIR / "test.db")
 os.environ["JWT_SECRET"] = "test-secret-key-for-pytest-only-0123456789abcdef"
 os.environ["SUPPLIER_BASE_URL"] = "http://127.0.0.1:8102"  # real mock service; tests needing failure modes monkeypatch this
+os.environ["ENABLE_TEST_HOOKS"] = "true"  # allow simulate= failure hooks in endpoint tests (dev-only flag)
 os.environ["LOG_LEVEL"] = "WARNING"
 
 import pytest
@@ -47,6 +48,14 @@ def _setup_db():
 @pytest.fixture(autouse=True)
 def clean_db():
     _reset_database()
+    yield
+
+
+@pytest.fixture(autouse=True)
+def reset_login_rate_limiter():
+    # The login limiter is a module-level singleton; do not leak attempts across tests
+    from app.routers.auth import login_rate_limiter
+    login_rate_limiter.reset()
     yield
 
 

@@ -1,12 +1,23 @@
 """Authentication: bcrypt password hashing + JWT issue/verify."""
-from datetime import datetime, timedelta, timezone
-
 import bcrypt
 import jwt
+from datetime import datetime, timedelta, timezone
 
 from .config import get_settings
 
 ALGORITHM = "HS256"
+
+# Process-level dummy hash used to equalize timing when a login attempt targets an
+# unknown/inactive account — keeps response times uniform so accounts cannot be
+# enumerated by measuring how long verification takes.
+_DUMMY_HASH: str | None = None
+
+
+def _get_dummy_hash() -> str:
+    global _DUMMY_HASH
+    if _DUMMY_HASH is None:
+        _DUMMY_HASH = bcrypt.hashpw(b"not-a-real-password", bcrypt.gensalt()).decode("utf-8")
+    return _DUMMY_HASH
 
 
 def hash_password(plain: str) -> str:
@@ -20,13 +31,17 @@ def verify_password(plain: str, hashed: str) -> bool:
         return False
 
 
-def create_token(user_id: int, role: str, department_id: int | None) -> str:
+def dummy_verify(plain: str) -> None:
+    """Run a real bcrypt verification against the process-level dummy hash so that
+    unknown-account login attempts take the same time as wrong-password attempts."""
+    verify_password(plain, _get_dummy_hash())
+
+
+def create_token(user_id: int) -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
-        "role": role,
-        "department_id": department_id,
         "iat": now,
         "exp": now + timedelta(hours=settings.jwt_expire_hours),
     }

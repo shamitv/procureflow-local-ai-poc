@@ -1,7 +1,7 @@
 """Budget arithmetic unit tests + integration through HTTP endpoints."""
 import pytest
 
-from app.exceptions import BudgetExceededError
+from app.exceptions import BudgetExceededError, ConflictError, ValidationError
 from app.models import Department
 from app.services.budget_service import (
     available_balance, reserve_funds, release_reservation, commit_reservation,
@@ -42,7 +42,7 @@ def test_reserve_funds_rejects_overspend():
 
 def test_reserve_funds_rejects_nonpositive():
     d = _dept()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         reserve_funds(d, 0)
 
 
@@ -50,7 +50,7 @@ def test_release_reservation_decrements_and_validates():
     d = _dept(allocated=100_00, reserved=40_00)
     release_reservation(d, 15_00)
     assert d.reserved_budget_paise == 25_00
-    with pytest.raises(ValueError):
+    with pytest.raises(ConflictError):
         release_reservation(d, 30_00)  # more than remaining reserved
     assert d.reserved_budget_paise == 25_00
 
@@ -60,7 +60,7 @@ def test_commit_reservation_moves_reserved_to_committed():
     commit_reservation(d, 20_00)
     assert d.reserved_budget_paise == 30_00
     assert d.committed_budget_paise == 20_00
-    with pytest.raises(ValueError):
+    with pytest.raises(ConflictError):
         commit_reservation(d, 35_00)  # exceeds remaining reserved
 
 
@@ -69,7 +69,7 @@ def test_actualize_commitment_moves_committed_to_actual():
     actualize_commitment(d, 10_00)
     assert d.committed_budget_paise == 20_00
     assert d.actual_budget_paise == 10_00
-    with pytest.raises(ValueError):
+    with pytest.raises(ConflictError):
         actualize_commitment(d, 25_00)  # exceeds remaining committed
 
 

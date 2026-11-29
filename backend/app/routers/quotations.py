@@ -9,19 +9,28 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..database import get_session, write_transaction
 from ..deps import get_current_user
 from ..exceptions import NotFoundError, ValidationError
-from ..models import Quotation, User, Vendor
-from ..schemas import CompareIn, MessageResponse, QuotationFetchIn, QuotationOut
+from ..models import Quotation, User, Vendor, ROLE_EMPLOYEE
+from ..schemas import CompareIn, QuotationFetchIn, QuotationOut
 from ..services.audit_service import log_action
 from ..services.supplier_client import SupplierClient
 
 router = APIRouter(prefix="/quotations", tags=["quotations"])
 
 
+def _check_simulate(simulate: str) -> None:
+    """Simulated-failure hooks exist for local development only; they are rejected
+    unless the server was explicitly started with ENABLE_TEST_HOOKS=true."""
+    if simulate != "none" and not get_settings().enable_test_hooks:
+        raise ValidationError("Simulate failure hooks are disabled on this server")
+
+
 @router.post("/fetch")
 def fetch_quote(body: QuotationFetchIn, current_user: User = Depends(get_current_user), session: Session = Depends(get_session)):
+    _check_simulate(body.simulate)
     vendor = session.get(Vendor, body.vendor_id)
     if vendor is None:
         raise NotFoundError("vendor", body.vendor_id)
@@ -54,19 +63,20 @@ def fetch_quote(body: QuotationFetchIn, current_user: User = Depends(get_current
 
 @router.post("/compare")
 def compare_quotes(body: CompareIn, current_user: User = Depends(get_current_user), session: Session = Depends(get_session)):
+    for item in body.items:
+        _check_simulate(item.simulate)
     client = SupplierClient()
     items = []
     for item in body.items:
-        vendor = session.get(Vendor, item.get("vendor_id"))
+        vendor = session.get(Vendor, item.vendor_id)
         if vendor is None:
-            raise NotFoundError("vendor", item.get("vendor_id"))
+            raise NotFoundError("vendor", item.vendor_id)
         ref = vendor.supplier_service_ref or str(vendor.id)
-        simulate = item.get("simulate") or "none"
-        result = client.fetch_quote(ref, item["item_description"], int(item.get("qty", 1)), simulate=simulate)
+        result = client.fetch_quote(ref, item.item_description, item.qty, simulate=item.simulate)
         items.append({
             "vendor_id": vendor.id,
             "vendor_name": vendor.name,
-            "item_description": item["item_description"],
+            "item_description": item.item_description,
             "status": result.status,
             "amount_paise": result.data["total_paise"] if result.status == "success" and result.data else None,
             "availability": result.data["availability"] if result.status == "success" and result.data else None,
@@ -104,6 +114,9 @@ def compare_quotes(body: CompareIn, current_user: User = Depends(get_current_use
 @router.get("")
 def list_quotations(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), vendor_id: int | None = None, status: str | None = None, current_user: User = Depends(get_current_user), session: Session = Depends(get_session)):
     q = session.query(Quotation)
+    # Employees only see their own fetched quotes; other roles see everything
+    if current_user.role == ROLE_EMPLOYEE:
+        q = q.filter(Quotation.requested_by_user_id == current_user.id)
     if vendor_id is not None:
         q = q.filter(Quotation.vendor_id == vendor_id)
     if status is not None:
@@ -117,5 +130,8 @@ def list_quotations(limit: int = Query(50, ge=1, le=200), offset: int = Query(0,
 def get_quotation(quotation_id: int, current_user: User = Depends(get_current_user), session: Session = Depends(get_session)):
     quote = session.get(Quotation, quotation_id)
     if quote is None:
+        raise NotFoundError("quotation", quotation_id)
+    # Employees may only read their own quotes
+    if current_user.role == ROLE_EMPLOYEE and quote.requested_by_user_id != current_user.id:
         raise NotFoundError("quotation", quotation_id)
     return QuotationOut.model_validate(quote)

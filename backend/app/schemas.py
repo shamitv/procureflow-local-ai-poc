@@ -1,7 +1,7 @@
 """Pydantic schemas — request/response models. Money is accepted/returned in INR (rupees); stored internally as integer paise."""
 from datetime import datetime
-from decimal import Decimal
-from typing import Any, Literal
+from decimal import Decimal, ROUND_HALF_EVEN
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -9,8 +9,10 @@ Money = Decimal  # rupees at the boundary
 
 
 def rupees_to_paise(amount: Decimal | float | str) -> int:
+    """Convert INR to integer paise using banker's rounding (half-even) so values like
+    10.999 are not silently truncated toward zero."""
     d = amount if isinstance(amount, Decimal) else Decimal(str(amount))
-    return int(d * 100)
+    return int((d * 100).quantize(Decimal("1"), rounding=ROUND_HALF_EVEN))
 
 
 def paise_to_rupees(paise: int) -> Decimal:
@@ -33,10 +35,11 @@ class LineItemIn(BaseModel):
 
 
 class RequestCreate(BaseModel):
+    """Note: no client-controlled tax rate — the server always applies settings.tax_rate_default.
+    Extra fields (e.g. a legacy `tax_rate`) are silently ignored by pydantic v2 defaults."""
     title: str = Field(min_length=1, max_length=300)
     description: str | None = Field(default=None, max_length=2000)
     lines: list[LineItemIn] = Field(min_length=1, max_length=50)
-    tax_rate: Decimal | None = Field(default=None, ge=Decimal("0"), le=Decimal("1"))
 
     @field_validator("title")
     @classmethod
@@ -232,8 +235,15 @@ class QuotationFetchIn(BaseModel):
     simulate: Literal["none", "timeout", "malformed", "unavailable", "slow"] = "none"
 
 
+class CompareItemIn(BaseModel):
+    vendor_id: int
+    item_description: str = Field(min_length=1, max_length=300)
+    qty: int = Field(gt=0, le=100000)
+    simulate: Literal["none", "timeout", "malformed", "unavailable", "slow"] = "none"
+
+
 class CompareIn(BaseModel):
-    items: list[dict[str, Any]] = Field(min_length=1, max_length=20)  # [{vendor_id, item_description, qty}]
+    items: list[CompareItemIn] = Field(min_length=1, max_length=20)
 
 
 class ErrorBody(BaseModel):

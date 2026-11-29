@@ -7,7 +7,7 @@ final reserved balance never exceeds allocated, and accounting stays exact.
 import threading
 
 from app.database import SessionLocal, write_transaction
-from app.exceptions import BudgetExceededError
+from app.exceptions import BudgetExceededError, ConflictError
 from app.models import Department
 from app.services.budget_service import reserve_funds, release_reservation
 
@@ -84,8 +84,8 @@ def test_concurrent_reserve_and_release_stay_consistent():
                     release_reservation(d, amount)
         except BudgetExceededError:
             pass  # expected when budget is exhausted
-        except ValueError as e:
-            errors.append(str(e))
+        except ConflictError as e:
+            errors.append(str(e))  # concurrent release racing ahead of reservation — legitimate rejection
 
     threads = [threading.Thread(target=worker, args=(i,)) for i in range(12)]
     for t in threads:

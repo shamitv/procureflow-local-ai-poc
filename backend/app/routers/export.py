@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_session
 from ..deps import get_current_user
-from ..models import PurchaseOrder, PurchaseRequest, User
+from ..models import PurchaseOrder, PurchaseRequest, User, ROLE_EMPLOYEE, ROLE_DEPT_MANAGER
 
 router = APIRouter(prefix="/export", tags=["export"])
 
@@ -45,7 +45,12 @@ def export_requests(status: str | None = None, current_user: User = Depends(get_
 
 @router.get("/purchase-orders.csv")
 def export_purchase_orders(current_user: User = Depends(get_current_user), session: Session = Depends(get_session)):
-    q = session.query(PurchaseOrder)
+    # Scope by the source request's owner/department — employees must not see other people's POs
+    q = session.query(PurchaseOrder).join(PurchaseRequest, PurchaseOrder.request_id == PurchaseRequest.id)
+    if current_user.role == ROLE_EMPLOYEE:
+        q = q.filter(PurchaseRequest.requester_user_id == current_user.id)
+    elif current_user.role == ROLE_DEPT_MANAGER:
+        q = q.filter(PurchaseRequest.department_id == current_user.department_id)
     rows = []
     for po in q.order_by(PurchaseOrder.created_at.desc()).all():
         rows.append([po.po_number, str(po.vendor_id), po.status, f"{po.subtotal_paise/100:.2f}", f"{po.tax_paise/100:.2f}", f"{po.total_paise/100:.2f}", po.created_at.isoformat(), po.fulfilled_at.isoformat() if po.fulfilled_at else ""])

@@ -6,6 +6,7 @@ a few rejected/cancelled ones, quotations and audit trail entries.
 
 Usage: python -m app.seed_data   (run from backend/ directory)
 """
+import os
 import random
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -86,7 +87,16 @@ TITLES = [
 
 
 def seed_database(session=None) -> dict:
-    """Idempotent — clears existing demo rows and rebuilds. Returns summary counts."""
+    """Idempotent — clears existing demo rows and rebuilds. Returns summary counts.
+
+    Destructive by design (wipes all tables first), so it only runs when explicitly
+    opted in via the PROCFLOW_ALLOW_SEED=true environment variable.
+    """
+    if os.environ.get("PROCFLOW_ALLOW_SEED", "").lower() not in ("1", "true", "yes", "on"):
+        raise RuntimeError(
+            "Refusing to seed: this script DELETES ALL DATA. Set PROCFLOW_ALLOW_SEED=true "
+            "in the environment to opt in (e.g. `PROCFLOW_ALLOW_SEED=true python -m app.seed_data`)."
+        )
     own_session = session is None
     if own_session:
         init_db()

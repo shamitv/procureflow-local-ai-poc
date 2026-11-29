@@ -47,7 +47,7 @@ All seeded users share the password **`DemoPass123!`**:
 | Employee (HR) | `emp4@procureflow.local` | Create/submit requests |
 | Employee (OPS) | `emp5@procureflow.local` | Create/submit requests |
 
-The seeded demo database spans ~6 months of activity across 4 departments: 20 purchase requests, 8 fulfilled POs, 8 quotations, full approval history and audit trail. Re-seed anytime with `( cd backend && ../.venv/bin/python -m app.seed_data )` — it clears and rebuilds the dataset deterministically.
+The seeded demo database spans ~6 months of activity across 4 departments: 20 purchase requests, 8 fulfilled POs, 8 quotations, full approval history and audit trail. Re-seed anytime with `( cd backend && PROCFLOW_ALLOW_SEED=true ../.venv/bin/python -m app.seed_data )` — it clears and rebuilds the dataset deterministically. The seed refuses to run without the opt-in flag.
 
 ## How to use it (business flow)
 
@@ -105,7 +105,7 @@ Full rationale in [docs/decisions.md](docs/decisions.md). Architecture overview 
 ## Limitations & honest notes
 
 - **Single-process SQLite**: writes serialize through an application-level lock; throughput ceiling ~tens of writes/sec under contention. Load tests verify correctness, not high throughput. Migration path to Postgres is documented in ADR-001.
-- **Alembic deferred**: schema bootstrapping uses `init_db()` create_all; alembic is listed in deps but intentionally unconfigured (see ADR-004).
-- **JWT in localStorage**: simple for this scope but exposed to XSS; httpOnly cookies would be safer for production (see ADR-005).
+- **Alembic not adopted**: schema bootstrapping uses `init_db()` create_all; the unused alembic dependency was removed from requirements (see ADR-004).
+- **httpOnly cookie sessions**: auth tokens are stored in an httpOnly SameSite=Lax cookie set by the backend on login — no token in JS storage. Bearer headers remain supported for API clients (e2e/load tests). Logout clears the cookie server-side (stateless JWT — see ADR-005).
 - **Demo seed data** is deterministic (fixed RNG seed) — re-seeding clears all rows including test workspaces.
 - Port 8090 avoided deliberately (local LLM server). All ports env-configurable.

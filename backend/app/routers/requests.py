@@ -1,6 +1,6 @@
 """Purchase request endpoints — CRUD, submit (budget reservation), cancel."""
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_EVEN
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -37,7 +37,8 @@ def _next_number(tx: Session, prefix: str) -> str:
 
 def _compute_totals(lines: list[LineItemIn], tax_rate: Decimal) -> tuple[int, int, int]:
     subtotal = sum(l.quantity * rupees_to_paise(l.unit_price) for l in lines)
-    tax = int(Decimal(subtotal) * tax_rate)
+    # Round to whole paise using banker's rounding instead of truncating
+    tax = int((Decimal(subtotal) * tax_rate).quantize(Decimal("1"), rounding=ROUND_HALF_EVEN))
     return subtotal, tax, subtotal + tax
 
 
@@ -73,7 +74,8 @@ def create_request(body: RequestCreate, current_user: User = Depends(get_current
     settings = get_settings()
     if current_user.department_id is None and current_user.role != ROLE_ADMIN:
         raise ValidationError("You must be assigned to a department to create purchase requests")
-    tax_rate = body.tax_rate if body.tax_rate is not None else Decimal(str(settings.tax_rate_default))
+    # Tax rate is always derived server-side — the client cannot influence it
+    tax_rate = Decimal(str(settings.tax_rate_default))
     subtotal, tax, total = _compute_totals(body.lines, tax_rate)
     line_dicts = _line_items_from(body.lines)
 

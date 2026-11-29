@@ -59,3 +59,8 @@ class SelfApprovalError(ForbiddenError):
 class SupplierError(AppError):
     def __init__(self, message: str, status_code: int = 502, details: Any = None):
         super().__init__(status_code, "supplier_error", message, details)
+
+
+class RateLimitError(AppError):
+    def __init__(self, message: str = "Too many attempts — please slow down and try again later"):
+        super().__init__(429, "rate_limited", message)

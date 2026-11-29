@@ -4,7 +4,7 @@ All functions must be called inside a write_transaction() block so that
 budget mutations are atomic with the business change they describe.
 Amounts are integer paise. Available balance = allocated - reserved - committed - actual.
 """
-from ..exceptions import BudgetExceededError
+from ..exceptions import BudgetExceededError, ConflictError, ValidationError
 from ..models import Department
 
 
@@ -14,7 +14,7 @@ def available_balance(department: Department) -> int:
 
 def reserve_funds(department: Department, amount_paise: int) -> None:
     if amount_paise <= 0:
-        raise ValueError("reservation amount must be positive")
+        raise ValidationError("reservation amount must be positive")
     available = department.available_budget_paise
     if available < amount_paise:
         raise BudgetExceededError(available=available, requested=amount_paise)
@@ -24,9 +24,9 @@ def reserve_funds(department: Department, amount_paise: int) -> None:
 
 def release_reservation(department: Department, amount_paise: int) -> None:
     if amount_paise <= 0:
-        raise ValueError("release amount must be positive")
+        raise ValidationError("release amount must be positive")
     if department.reserved_budget_paise < amount_paise:
-        raise ValueError("cannot release more than reserved")
+        raise ConflictError("cannot release more than reserved")
     department.reserved_budget_paise -= amount_paise
     department.version += 1
 
@@ -34,9 +34,9 @@ def release_reservation(department: Department, amount_paise: int) -> None:
 def commit_reservation(department: Department, amount_paise: int) -> None:
     """Convert reserved funds into committed expenditure (PO creation)."""
     if amount_paise <= 0:
-        raise ValueError("commit amount must be positive")
+        raise ValidationError("commit amount must be positive")
     if department.reserved_budget_paise < amount_paise:
-        raise ValueError("cannot commit more than reserved")
+        raise ConflictError("cannot commit more than reserved")
     department.reserved_budget_paise -= amount_paise
     department.committed_budget_paise += amount_paise
     department.version += 1
@@ -45,9 +45,9 @@ def commit_reservation(department: Department, amount_paise: int) -> None:
 def actualize_commitment(department: Department, amount_paise: int) -> None:
     """Convert committed expenditure into actual expenditure (PO fulfillment)."""
     if amount_paise <= 0:
-        raise ValueError("actualization amount must be positive")
+        raise ValidationError("actualization amount must be positive")
     if department.committed_budget_paise < amount_paise:
-        raise ValueError("cannot actualize more than committed")
+        raise ConflictError("cannot actualize more than committed")
     department.committed_budget_paise -= amount_paise
     department.actual_budget_paise += amount_paise
     department.version += 1
