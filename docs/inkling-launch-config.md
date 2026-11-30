@@ -4,12 +4,11 @@ Claude Code ran in a Linux VM during the ProcureFlow build. Its model ran on the
 
 ## Start the Windows service
 
-The launcher is `D:\work\models\service\service_Inkling-2-Mini-IQ4_NL.bat`. It kept its original filename when the target weights changed to **Inkling-2-Mini-UD-Q4_K_M.gguf**. The batch file’s header also retains an old port. The executable settings select **port 8090**, one slot, and a **200,000-token** context.
+The reference launcher, `service_Inkling-2-Mini-IQ4_NL.bat`, kept its original filename when the target weights changed to **Inkling-2-Mini-UD-Q4_K_M.gguf**. The batch file’s header also retains an old port. The executable settings select **port 8090**, one slot, and a **200,000-token** context.
 
-From a Windows Command Prompt on the laptop, check the prerequisites before the first launch.
+Open a Windows Command Prompt in the folder containing the launcher. Set `MODEL_DIR` **inside the batch file** to the folder containing your three GGUF files. The launcher expects `llama-server.exe` and `llama-cli.exe` in its `gpu\llama-b12831` subfolder. Check the prerequisites before launching.
 
 ```bat
-cd /d D:\work\models\service
 service_Inkling-2-Mini-IQ4_NL.bat --check
 ```
 
@@ -19,13 +18,14 @@ Run `service_Inkling-2-Mini-IQ4_NL.bat` to start with the defaults. The first op
 
 ## Effective server command
 
-The launcher uses the **b12831** Windows x64 CUDA 13.5 build. The target and draft use Q8 key/value caches. The first 13 layers’ mixture-of-experts weights stay in system RAM, and the CPU handles the vision projector. The draft model runs on the GPU and proposes up to two tokens at a time. Here is the default command with the laptop’s paths expanded into two variables. Adjust those paths to reproduce it on a different installation.
+The launcher uses the **b12831** Windows x64 CUDA 13.5 build. The target and draft use Q8 key/value caches. The first 13 layers’ mixture-of-experts weights stay in system RAM, and the CPU handles the vision projector. The draft model runs on the GPU and proposes up to two tokens at a time.
+
+To run the same configuration directly, open Command Prompt in the folder containing the llama.cpp executables. The command below looks for all three GGUF files in a `models` subfolder. If you keep the weights elsewhere, set `MODEL_DIR` to that folder.
 
 ```bat
-set "BIN=D:\work\models\service\gpu\llama-b12831"
-set "MODEL_DIR=E:\work\models\Inkling\Inkling-2-Mini"
+set "MODEL_DIR=.\models"
 
-"%BIN%\llama-server.exe" ^
+".\llama-server.exe" ^
   --model "%MODEL_DIR%\Inkling-2-Mini-UD-Q4_K_M.gguf" ^
   --mmproj "%MODEL_DIR%\mmproj-F16.gguf" --no-mmproj-offload ^
   --parallel 1 --n-cpu-moe 13 --gpu-layers all --fit off --load-mode none ^
@@ -44,7 +44,7 @@ set "MODEL_DIR=E:\work\models\Inkling\Inkling-2-Mini"
 
 ## How the settings were chosen
 
-The early IQ4_NL launcher used a 32,768-token context. Archived launchers show the move to UD-Q4_K_M, the addition of a separate DSpark draft model, and the increase to 200,000 tokens. Two comparisons on November 28 guided the coding and memory settings. Both used **b12823**.
+The November 23 IQ4_NL launcher used a 32,768-token context. Archived launchers show the move to UD-Q4_K_M, the addition of a separate DSpark draft model, and the increase to 200,000 tokens. Two comparisons on November 28 guided the coding and memory settings. Both used **b12823**.
 
 | Decision | What the runner measured |
 | --- | --- |
@@ -62,10 +62,8 @@ The last request with complete timings (task `337613`) shows what the wait felt 
 
 ## Where to find the tuning records
 
-These paths are relative to the reference checkout at `D:\work\local-llm-runner`.
+The tuning records below use paths relative to the root of the `local-llm-runner` checkout used for benchmarking.
 
 - `benchmarks/inkling/2026-11-28-agentic-coding/comparison.md` records the passing-patch trials and prompt-cache behavior.
 - `benchmarks/inkling/2026-11-28-vram-feedback/comparison.md` records the placement trials. Its sibling `launcher-validation/` directory contains the subsequent full-context timing, vision response, and validation result.
 - `benchmarks/model-comparison/2026-11-28-ornith-vs-inkling/comparison.md` records the host hardware and a separate 120K prompt-processing comparison.
-
-The earlier batch files are under `D:\work\models\service\archive\Inkling-2-Mini`; the November 23 IQ4_NL launcher is under `D:\work\models\service\backups\Inkling-b12604-2026-11-23`.
